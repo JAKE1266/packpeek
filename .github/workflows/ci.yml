@@ -1,0 +1,32 @@
+name: CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+
+jobs:
+  test:
+    name: 测试(${{ matrix.os }}, Python ${{ matrix.python }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+        python: ["3.9", "3.11", "3.13"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - name: 安装自研排版微库 cjktable
+        run: pip install git+https://github.com/JAKE1266/cjktable.git
+      - name: 运行单元测试
+        run: python -m unittest discover -s tests -v
+      - name: 冒烟测试(打包 → 列表 → 完整性 → 解包)
+        run: |
+          python -m packpeek --version
+          python -c "import zipfile; zipfile.ZipFile('smoke.zip','w').writestr('a.txt','hello')"
+          python -m packpeek list smoke.zip
+          python -m packpeek test smoke.zip
+          python -m packpeek extract smoke.zip smoke_out

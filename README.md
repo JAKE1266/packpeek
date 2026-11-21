@@ -1,0 +1,123 @@
+# packpeek
+
+> 零依赖的压缩包检查与**安全解压**:zip / tar / tar.gz / tar.bz2 / tar.xz。
+> 先看看里面是什么、验一验完整性,再安全地解——**路径逃逸(Zip-Slip)条目当场拒绝**。
+
+![Python](https://img.shields.io/badge/python-3.9%2B-blue)
+![License](https://img.shields.io/badge/license-MIT-green)
+![Dependencies](https://img.shields.io/badge/dependencies-cjktable%20%28self--built%29-blue)
+![Tests](https://img.shields.io/badge/tests-25%20passing-success)
+
+## 🛡 安全设计(主打)
+
+| 威胁 | 防护 |
+|------|------|
+| Zip-Slip(`../evil.txt` 写出包外) | 解析目标路径并校验 `relative_to(目标目录)`,越界一律拒绝 |
+| 绝对路径 / Windows 盘符(`/etc/passwd`、`C:\evil`) | 同上,直接拒绝 |
+| 符号/硬链接条目(链接指向包外) | 默认拒绝(链接目标可能在解包后才存在,无法静态保证) |
+| 设备/特殊文件条目 | 拒绝 |
+| 静默覆盖用户文件 | 默认跳过已存在文件;`--overwrite` 才覆盖 |
+| 坏包 | CRC/校验和失败给出明确的坏文件名或错误原因 |
+
+安全策略:`--strict` 遇到任何不安全条目**中止整个解压**;
+默认行为是拒绝这些条目、继续解压其余内容——两种都绝不写出包外。
+
+## ✨ 其他特性
+
+- 🔍 **格式探测**:后缀优先、魔数兜底(改了后缀也能认出来)
+- 📋 **条目列表**:名称 / 大小 / 压缩后大小 / 修改时间(cjktable 对齐表格)
+- ✅ **完整性**:ZIP 逐条 CRC;TAR 逐成员全量读取校验
+- 📤 **`--json`**:三个子命令都支持结构化输出
+- 🧪 **25 个测试**:专门构造含 `../evil.txt`、盘符路径、链接条目的恶意压缩包,
+  验证全部被拦截且包外文件不存在
+
+## 📦 安装
+
+```bash
+git clone https://github.com/JAKE1266/packpeek.git
+cd packpeek
+python -m packpeek --help      # 克隆即用
+
+pip install .                  # 或安装为命令(获得 packpeek 命令)
+```
+
+## 🚀 快速上手
+
+```bash
+packpeek list backup.zip                 # 列出条目
+packpeek test backup.tar.gz              # 完整性校验
+packpeek extract backup.zip out/         # 安全解压
+packpeek extract backup.zip out/ --strict
+```
+
+### 恶意压缩包实战
+
+```
+$ packpeek list demo.zip
+格式:zip · 条目 2 个
+名称            大小  类型  修改时间
+--------------  ----  ----  -------------------
+../evil.txt     4 B   文件  2026-11-21 14:17:40
+docs/README.md  33 B  文件  2026-11-21 14:17:40
+
+$ packpeek extract demo.zip out/
+[OK] 解压 1 个文件 → ...\out(跳过 0 个已存在),拒绝 1 个不安全条目
+  [拒绝] ../evil.txt —— 路径逃逸(绝对路径、盘符或 .. 越界)
+```
+
+## 🧰 子命令
+
+```
+packpeek list    <压缩包> [--json]                     列出条目
+packpeek test    <压缩包> [--json]                     完整性校验
+packpeek extract <压缩包> <目录> [--overwrite] [--strict] [--json]
+```
+
+## ❓ 常见问题
+
+**Q: 为什么拒绝所有链接条目?**
+符号/硬链接的目标可能在解包**之后**才出现(先链到包内、再补一个敏感文件),
+静态检查无法保证安全。安全优先,一律拒绝;确实需要请自行解包后处理。
+
+**Q: 会覆盖我的文件吗?**
+默认跳过已存在的目标;`--overwrite` 才覆盖,且仅覆盖解压出来的文件。
+
+**Q: 支持加密 zip 吗?**
+暂不支持解密;加密条目在解压时会报错(列表不受影响)。路线图已记录。
+
+**Q: 想发布到 PyPI?**
+`packpeek` 是占位名,发布前请在 `pyproject.toml` 换一个未被占用的名字。
+
+## 📁 项目结构
+
+```
+packpeek/
+├── .github/workflows/ci.yml   # CI:三系统 × Python 3.9-3.13(打包→列表→校验→解包冒烟)
+├── src/packpeek/
+│   ├── core/
+│   │   ├── inspector.py       # 格式探测 / 条目列表 / 完整性
+│   │   └── safe.py            # 安全解压(Zip-Slip 防护)
+│   └── cli.py                 # 命令行入口
+├── tests/                     # 25 个单元测试(含恶意条目用例)
+└── pyproject.toml
+```
+
+## 🧪 开发与测试
+
+```bash
+PYTHONPATH="src;../cjktable/src" python -m unittest discover -s tests -v
+```
+
+## 🗺 路线图
+
+- [ ] 加密 zip 支持(需第三方,作为可选依赖)
+- [ ] `--strip N` 去掉顶层目录
+- [ ] tar 条目内容哈希清单输出
+
+## 📄 许可证
+
+[MIT](LICENSE) —— 可自由使用、修改与分发。
+
+---
+
+*同系列项目:[PyToolBox](https://github.com/JAKE1266/py-toolbox) · [CashBook](https://github.com/JAKE1266/cashbook) · [gitdash](https://github.com/JAKE1266/gitdash) · [DevBox](https://github.com/JAKE1266/devbox) · [csvq](https://github.com/JAKE1266/csvq) · [cjktable](https://github.com/JAKE1266/cjktable) · [duviz](https://github.com/JAKE1266/duviz) · [httpoke](https://github.com/JAKE1266/httpoke) · [mdown](https://github.com/JAKE1266/mdown) · [msite](https://github.com/JAKE1266/msite) · [crony](https://github.com/JAKE1266/crony) · [pomo](https://github.com/JAKE1266/pomo) · [termplot](https://github.com/JAKE1266/termplot) · [filewatch](https://github.com/JAKE1266/filewatch)*
