@@ -6,7 +6,7 @@
 ![Python](https://img.shields.io/badge/python-3.9%2B-blue)
 ![License](https://img.shields.io/badge/license-MIT-green)
 ![Dependencies](https://img.shields.io/badge/dependencies-0-blue)
-![Tests](https://img.shields.io/badge/tests-31%20passing-success)
+![Tests](https://img.shields.io/badge/tests-32%20passing-success)
 
 ## 🛡 安全设计(主打)
 
@@ -28,7 +28,7 @@
 - 📋 **条目列表**:名称 / 大小 / 压缩后大小 / 修改时间(cjktable 对齐表格)
 - ✅ **完整性**:ZIP 逐条 CRC;TAR 逐成员全量读取校验
 - 📤 **`--json`**:三个子命令都支持结构化输出
-- 🧪 **31 个测试**:覆盖恶意路径、链接条目、损坏 ZIP、截断 TAR 与旧编码 CLI,
+- 🧪 **32 个测试**:覆盖恶意路径、链接条目、损坏 ZIP、截断 TAR 与旧编码 CLI,
   验证包外文件不存在且坏包不会破坏已有数据
 
 ## 📦 安装
@@ -105,7 +105,7 @@ packpeek/
 │   │   ├── inspector.py       # 格式探测 / 条目列表 / 完整性
 │   │   └── safe.py            # 暂存校验后原子替换的安全解压
 │   └── cli.py                 # 命令行入口
-├── tests/                     # 31 个单元测试与已安装包冒烟
+├── tests/                     # 32 个单元测试与已安装包冒烟
 └── pyproject.toml
 ```
 

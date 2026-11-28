@@ -135,7 +135,7 @@ def safe_extract(path, dest, *, overwrite: bool = False,
             if directory.exists() and not directory.is_dir():
                 raise NotADirectoryError(f"目录目标已被文件占用:{directory}")
             if directory in file_targets or any(
-                    directory in target.parents for target in file_targets):
+                    target in directory.parents for target in file_targets):
                 raise IsADirectoryError(f"归档条目目录与文件冲突:{directory}")
             check_parent(directory)
 

@@ -211,6 +211,14 @@ class SafeExtractTest(TempPack):
         self.assertEqual((dest / "USER-DATA").read_bytes(), b"original user data")
         self.assertEqual(list(dest.glob(".packpeek-*")), [])
 
+    def test_explicit_directory_with_child(self):
+        archive = self.zip_path("directory.zip", {"nested/": b"",
+                                                   "nested/deep.txt": b"deep"})
+        dest = self.dir / "out"
+        report = safe_extract(archive, dest)
+        self.assertEqual(report["extracted"], 1)
+        self.assertEqual((dest / "nested" / "deep.txt").read_bytes(), b"deep")
+
     def test_target_conflict_does_not_partially_overwrite(self):
         archive = self.zip_path("conflict.zip", {"first.txt": b"new first",
                                                  "blocked.txt": b"new blocked"})

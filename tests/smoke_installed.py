@@ -1,6 +1,7 @@
 import os
 import subprocess
 import sys
+import sysconfig
 import tempfile
 import zipfile
 from importlib.metadata import distribution
@@ -39,7 +40,7 @@ with tempfile.TemporaryDirectory() as tmp:
     assert result.returncode == 0, result.stderr.decode("utf-8")
     assert "中文文件.txt" in result.stdout.decode("utf-8")
 
-    script = Path(sys.executable).with_name(
+    script = Path(sysconfig.get_path("scripts")) / (
         "packpeek.exe" if os.name == "nt" else "packpeek")
     assert script.is_file(), script
     result = subprocess.run([str(script), "--version"], capture_output=True, env=env)
