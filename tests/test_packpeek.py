@@ -3,9 +3,13 @@
 import contextlib
 import io
 import json
+import os
+import subprocess
+import sys
 import tarfile
 import tempfile
 import unittest
+import warnings
 import zipfile
 from pathlib import Path
 
@@ -13,10 +17,24 @@ from packpeek import detect_format, list_entries, safe_extract, test_integrity
 from packpeek.cli import main
 
 
-def make_zip(path, entries):
-    with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as zf:
+def make_zip(path, entries, compression=zipfile.ZIP_DEFLATED):
+    with zipfile.ZipFile(path, "w", compression) as zf:
         for name, data in entries.items():
             zf.writestr(name, data)
+
+
+def corrupt_zip_payload(path, name):
+    with zipfile.ZipFile(path) as zf:
+        info = zf.getinfo(name)
+    with open(path, "rb") as fp:
+        fp.seek(info.header_offset)
+        header = fp.read(30)
+    name_len = int.from_bytes(header[26:28], "little")
+    extra_len = int.from_bytes(header[28:30], "little")
+    offset = info.header_offset + 30 + name_len + extra_len
+    data = bytearray(path.read_bytes())
+    data[offset] ^= 0xFF
+    path.write_bytes(data)
 
 
 def make_tar(path, entries, mode="w"):
@@ -177,10 +195,70 @@ class SafeExtractTest(TempPack):
         report = safe_extract(self.zip_path(), dest, overwrite=True)
         self.assertEqual((dest / "normal.txt").read_bytes(), b"hello")
 
+    def test_corrupt_zip_preserves_existing_files(self):
+        archive = self.dir / "broken.zip"
+        make_zip(archive, {"first.txt": b"new first",
+                           "USER-DATA": b"new archive payload"},
+                 compression=zipfile.ZIP_STORED)
+        corrupt_zip_payload(archive, "USER-DATA")
+        dest = self.dir / "out"
+        dest.mkdir()
+        (dest / "first.txt").write_bytes(b"original first")
+        (dest / "USER-DATA").write_bytes(b"original user data")
+        with self.assertRaisesRegex(ValueError, "ZIP 文件损坏"):
+            safe_extract(archive, dest, overwrite=True)
+        self.assertEqual((dest / "first.txt").read_bytes(), b"original first")
+        self.assertEqual((dest / "USER-DATA").read_bytes(), b"original user data")
+        self.assertEqual(list(dest.glob(".packpeek-*")), [])
+
+    def test_target_conflict_does_not_partially_overwrite(self):
+        archive = self.zip_path("conflict.zip", {"first.txt": b"new first",
+                                                 "blocked.txt": b"new blocked"})
+        dest = self.dir / "out"
+        dest.mkdir()
+        (dest / "first.txt").write_bytes(b"original first")
+        (dest / "blocked.txt").mkdir()
+        (dest / "blocked.txt" / "keep.txt").write_bytes(b"keep")
+        with self.assertRaises(IsADirectoryError):
+            safe_extract(archive, dest, overwrite=True)
+        self.assertEqual((dest / "first.txt").read_bytes(), b"original first")
+        self.assertEqual((dest / "blocked.txt" / "keep.txt").read_bytes(), b"keep")
+
+    def test_truncated_tar_preserves_existing_files(self):
+        archive = self.dir / "broken.tar"
+        make_tar(archive, {"first.txt": b"new first",
+                           "USER-DATA": b"new archive payload"})
+        with tarfile.open(archive, "r:") as tf:
+            second = tf.getmembers()[1]
+        archive.write_bytes(archive.read_bytes()[:second.offset_data + 4])
+        dest = self.dir / "out"
+        dest.mkdir()
+        (dest / "first.txt").write_bytes(b"original first")
+        (dest / "USER-DATA").write_bytes(b"original user data")
+        with self.assertRaisesRegex(ValueError, "TAR 文件损坏或不可读"):
+            safe_extract(archive, dest, overwrite=True)
+        self.assertEqual((dest / "first.txt").read_bytes(), b"original first")
+        self.assertEqual((dest / "USER-DATA").read_bytes(), b"original user data")
+
+    def test_duplicate_zip_entries_keep_last(self):
+        archive = self.dir / "duplicate.zip"
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore", UserWarning)
+            with zipfile.ZipFile(archive, "w") as zf:
+                zf.writestr("same.txt", b"first")
+                zf.writestr("same.txt", b"second")
+        dest = self.dir / "out"
+        report = safe_extract(archive, dest)
+        self.assertEqual(report["extracted"], 2)
+        self.assertEqual((dest / "same.txt").read_bytes(), b"second")
+
     def test_strict_mode(self):
-        evil = self.zip_path("evil3.zip", {"../evil.txt": b"boom"})
+        evil = self.zip_path("evil3.zip", {"../evil.txt": b"boom",
+                                          "ok.txt": b"fine"})
+        dest = self.dir / "out4"
         with self.assertRaises(ValueError):
-            safe_extract(evil, self.dir / "out4", strict=True)
+            safe_extract(evil, dest, strict=True)
+        self.assertFalse((dest / "ok.txt").exists())
 
 
 class CliTest(TempPack):
@@ -246,6 +324,30 @@ class CliTest(TempPack):
         code, _, err = self.run_cli("list", str(weird))
         self.assertEqual(code, 1)
         self.assertIn("无法识别", err)
+
+
+class LegacyEncodingCliTest(TempPack):
+    def run_legacy_cli(self, *args):
+        env = {**os.environ, "PYTHONIOENCODING": "cp1252", "PYTHONUTF8": "0"}
+        result = subprocess.run([sys.executable, "-m", "packpeek", *args],
+                                capture_output=True, env=env)
+        return (result.returncode, result.stdout.decode("utf-8"),
+                result.stderr.decode("utf-8"))
+
+    def test_help_and_version(self):
+        code, out, err = self.run_legacy_cli("--help")
+        self.assertEqual(code, 0, err)
+        self.assertIn("安全解压", out)
+        code, out, err = self.run_legacy_cli("--version")
+        self.assertEqual(code, 0, err)
+        self.assertIn("packpeek 1.0.1", out)
+
+    def test_chinese_table(self):
+        archive = self.zip_path(entries={"中文文件.txt": b"hello"})
+        code, out, err = self.run_legacy_cli("list", str(archive))
+        self.assertEqual(code, 0, err)
+        self.assertIn("中文文件.txt", out)
+        self.assertIn("名称", out)
 
 
 if __name__ == "__main__":

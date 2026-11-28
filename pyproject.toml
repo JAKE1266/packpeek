@@ -4,14 +4,10 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "packpeek"
-version = "1.0.0"
-description = "packpeek —— 零依赖的压缩包检查与安全解压:zip/tar/tar.gz/tar.bz2/tar.xz,防 Zip-Slip 路径逃逸(渲染复用 cjktable)"
+version = "1.0.1"
+description = "packpeek —— 零依赖的压缩包检查与安全解压:zip/tar/tar.gz/tar.bz2/tar.xz,防 Zip-Slip 路径逃逸并保护已有文件"
 readme = "README.md"
 requires-python = ">=3.9"
-dependencies = [
-    # 自研终端排版微库(CJK 对齐),与项目集共同维护
-    "cjktable @ git+https://github.com/JAKE1266/cjktable.git",
-]
 license = { text = "MIT" }
 authors = [{ name = "JAKE1266" }]
 keywords = ["zip", "tar", "archive", "zip-slip", "extract", "security", "cli"]

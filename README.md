@@ -5,8 +5,8 @@
 
 ![Python](https://img.shields.io/badge/python-3.9%2B-blue)
 ![License](https://img.shields.io/badge/license-MIT-green)
-![Dependencies](https://img.shields.io/badge/dependencies-cjktable%20%28self--built%29-blue)
-![Tests](https://img.shields.io/badge/tests-25%20passing-success)
+![Dependencies](https://img.shields.io/badge/dependencies-0-blue)
+![Tests](https://img.shields.io/badge/tests-31%20passing-success)
 
 ## 🛡 安全设计(主打)
 
@@ -17,7 +17,7 @@
 | 符号/硬链接条目(链接指向包外) | 默认拒绝(链接目标可能在解包后才存在,无法静态保证) |
 | 设备/特殊文件条目 | 拒绝 |
 | 静默覆盖用户文件 | 默认跳过已存在文件;`--overwrite` 才覆盖 |
-| 坏包 | CRC/校验和失败给出明确的坏文件名或错误原因 |
+| 坏包 | 先完整写入暂存区校验;失败时不替换任何已有文件 |
 
 安全策略:`--strict` 遇到任何不安全条目**中止整个解压**;
 默认行为是拒绝这些条目、继续解压其余内容——两种都绝不写出包外。
@@ -28,17 +28,22 @@
 - 📋 **条目列表**:名称 / 大小 / 压缩后大小 / 修改时间(cjktable 对齐表格)
 - ✅ **完整性**:ZIP 逐条 CRC;TAR 逐成员全量读取校验
 - 📤 **`--json`**:三个子命令都支持结构化输出
-- 🧪 **25 个测试**:专门构造含 `../evil.txt`、盘符路径、链接条目的恶意压缩包,
-  验证全部被拦截且包外文件不存在
+- 🧪 **31 个测试**:覆盖恶意路径、链接条目、损坏 ZIP、截断 TAR 与旧编码 CLI,
+  验证包外文件不存在且坏包不会破坏已有数据
 
 ## 📦 安装
 
 ```bash
+python -m pip install "https://github.com/JAKE1266/packpeek/releases/download/v1.0.1/packpeek-1.0.1-py3-none-any.whl"
+packpeek --help
+```
+
+也可从源码安装:
+
+```bash
 git clone https://github.com/JAKE1266/packpeek.git
 cd packpeek
-python -m packpeek --help      # 克隆即用
-
-pip install .                  # 或安装为命令(获得 packpeek 命令)
+python -m pip install .
 ```
 
 ## 🚀 快速上手
@@ -80,32 +85,35 @@ packpeek extract <压缩包> <目录> [--overwrite] [--strict] [--json]
 静态检查无法保证安全。安全优先,一律拒绝;确实需要请自行解包后处理。
 
 **Q: 会覆盖我的文件吗?**
-默认跳过已存在的目标;`--overwrite` 才覆盖,且仅覆盖解压出来的文件。
+默认跳过已存在的目标;`--overwrite` 才覆盖。所有文件先写入目标目录内的暂存区,
+整个归档读取成功后才原子替换;损坏或截断的归档不会破坏已有文件。
 
 **Q: 支持加密 zip 吗?**
 暂不支持解密;加密条目在解压时会报错(列表不受影响)。路线图已记录。
 
-**Q: 想发布到 PyPI?**
-`packpeek` 是占位名,发布前请在 `pyproject.toml` 换一个未被占用的名字。
+**Q: 发布到 PyPI 了吗?**
+尚未发布;当前从 GitHub Release 安装经过 CI 验证的 wheel。
 
 ## 📁 项目结构
 
 ```
 packpeek/
-├── .github/workflows/ci.yml   # CI:三系统 × Python 3.9-3.13(打包→列表→校验→解包冒烟)
+├── .github/workflows/ci.yml   # CI:构建 + 三系统 × 四版本真实 wheel 测试
 ├── src/packpeek/
+│   ├── _vendor/cjktable/      # 私有内嵌排版依赖,不污染顶级包名
 │   ├── core/
 │   │   ├── inspector.py       # 格式探测 / 条目列表 / 完整性
-│   │   └── safe.py            # 安全解压(Zip-Slip 防护)
+│   │   └── safe.py            # 暂存校验后原子替换的安全解压
 │   └── cli.py                 # 命令行入口
-├── tests/                     # 25 个单元测试(含恶意条目用例)
+├── tests/                     # 31 个单元测试与已安装包冒烟
 └── pyproject.toml
 ```
 
 ## 🧪 开发与测试
 
 ```bash
-PYTHONPATH="src;../cjktable/src" python -m unittest discover -s tests -v
+python -m pip install -e .
+python -m unittest discover -s tests -v
 ```
 
 ## 🗺 路线图

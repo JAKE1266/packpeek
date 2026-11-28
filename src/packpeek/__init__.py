@@ -11,7 +11,7 @@
 from packpeek.core.inspector import detect_format, list_entries, test_integrity
 from packpeek.core.safe import safe_extract
 
-__version__ = "1.0.0"
+__version__ = "1.0.1"
 
 __all__ = [
     "detect_format",

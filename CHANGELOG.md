@@ -3,6 +3,19 @@
 本项目遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/) 格式,
 版本号遵循 [语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [1.0.1] - 2026-11-27
+
+### 修复
+- 损坏 ZIP 配合 `--overwrite` 不再截断已有文件;整个归档先写入暂存区,
+  完整读取成功后才原子替换目标
+- `--strict` 遇到不安全条目时不再提前写入任何正常条目
+- Windows 旧编码终端下的中文帮助、列表与错误输出统一为 UTF-8
+
+### 发布
+- cjktable 移入私有 `packpeek._vendor` 命名空间,移除 Git 运行时依赖与顶级包冲突
+- CI 改为构建真实 wheel/sdist,并在仓库外安装后运行 31 项测试与冒烟
+- sdist 显式包含更新日志和测试文件
+
 ## [1.0.0] - 2026-11-21
 
 ### 新增
