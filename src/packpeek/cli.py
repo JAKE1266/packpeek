@@ -16,7 +16,14 @@ import sys
 from . import __version__
 from .core.inspector import detect_format, list_entries, test_integrity
 from .core.safe import safe_extract
-from cjktable import table as cjk_table
+from packpeek._vendor.cjktable import table as cjk_table
+
+
+def _configure_standard_streams() -> None:
+    for stream in (sys.stdin, sys.stdout, sys.stderr):
+        reconfigure = getattr(stream, "reconfigure", None)
+        if reconfigure is not None:
+            reconfigure(encoding="utf-8", errors="replace")
 
 
 def _fmt_size(n: int) -> str:
@@ -117,6 +124,7 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def main(argv=None) -> int:
+    _configure_standard_streams()
     parser = build_parser()
     args = parser.parse_args(argv)
     if not getattr(args, "func", None):

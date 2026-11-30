@@ -10,8 +10,8 @@
     ))
 """
 
-from cjktable.core import char_width, pad, truncate, width
-from cjktable.render import bars, table
+from packpeek._vendor.cjktable.core import char_width, pad, truncate, width
+from packpeek._vendor.cjktable.render import bars, table
 
 __version__ = "0.1.0"
 

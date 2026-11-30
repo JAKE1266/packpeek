@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from cjktable.core import _display_width as _width
-from cjktable.core import pad, truncate
+from packpeek._vendor.cjktable.core import _display_width as _width
+from packpeek._vendor.cjktable.core import pad, truncate
 
 _COLUMN_GAP = "  "
 
